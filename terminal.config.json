@@ -1,0 +1,36 @@
+{
+  "open": [
+    {
+      "tab": "zsh",
+      "commands": ["*close"]
+    },
+    {
+      "tab": "git",
+      "commands": ["git branch"],
+      "icon": "git"
+    },
+    {
+      "tab": "frontend",
+      "commands": ["*cd final-project/frontend"],
+      "header": "npm run dev",
+      "icon": "browser"
+    },
+    {
+      "tab": "backend",
+      "commands": ["*cd final-project/backend"],
+      "header": "npm start",
+      "icon": "server"
+    },
+    {
+      "tab": "advanced",
+      "commands": ["*cd advanced/server"],
+      "header": "npm run dev",
+      "icon": "check"
+    },
+    {
+      "tab": "advanced db",
+      "commands": ["mongod --dbpath ~/data/db"],
+      "icon": "database"
+    }
+  ]
+}
