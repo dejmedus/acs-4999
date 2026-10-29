@@ -29,7 +29,7 @@
     },
     {
       "tab": "advanced db",
-      "commands": ["mongod --dbpath ~/data/db"],
+      "commands": ["*cd advanced/server", "mongosh"],
       "icon": "database"
     }
   ]
