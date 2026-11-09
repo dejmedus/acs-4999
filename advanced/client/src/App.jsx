@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { gql } from "@apollo/client";
-import { ADD_PET, GET_PETS, DELETE_PET } from "./queries.js";
+import { ADD_PET, GET_PETS, DELETE_PET, ME } from "./queries.js";
+import Auth from "./Auth.jsx";
 
 export default function App() {
   const { data, loading, error } = useQuery(GET_PETS);
@@ -33,6 +34,23 @@ export default function App() {
     }
   });
 
+  const [deletePet] = useMutation(DELETE_PET, {
+    update(cache, { data }, { variables }) {
+      if (!data?.deletePet) return;
+
+      cache.evict({
+        id: cache.identify({
+          __typename: "Pet",
+          id: variables.id
+        })
+      });
+      cache.gc();
+    }
+  });
+
+  const { data: meData } = useQuery(ME);
+  const currentUser = meData?.me;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -52,25 +70,12 @@ export default function App() {
     } catch {}
   };
 
-  const [deletePet] = useMutation(DELETE_PET, {
-    update(cache, { data }, { variables }) {
-      if (!data?.deletePet) return;
-
-      cache.evict({
-        id: cache.identify({
-          __typename: "Pet",
-          id: variables.id
-        })
-      });
-      cache.gc();
-    }
-  });
-
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error.message}</p>;
 
   return (
     <>
+      <Auth />
       <h1>Pets</h1>
       <form onSubmit={handleSubmit}>
         <input
@@ -95,9 +100,16 @@ export default function App() {
         {data.pets.map((pet) => (
           <li key={pet.id}>
             {pet.name} — {pet.species}
-            <button onClick={() => deletePet({ variables: { id: pet.id } })}>
-              Delete
-            </button>
+            {currentUser &&
+              (currentUser.role === "admin" ||
+                pet.createdBy?.id === currentUser.id) && (
+                <button
+                  disabled={pet.id.startsWith("temp-")}
+                  onClick={() => deletePet({ variables: { id: pet.id } })}
+                >
+                  Delete
+                </button>
+              )}
           </li>
         ))}
       </ul>
