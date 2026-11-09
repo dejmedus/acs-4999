@@ -22,10 +22,16 @@
       "icon": "server"
     },
     {
-      "tab": "advanced",
+      "tab": "advanced server",
       "commands": ["*cd advanced/server"],
       "header": "npm run dev",
       "icon": "check"
+    },
+    {
+      "tab": "advanced client",
+      "commands": ["*cd advanced/client"],
+      "header": "npm run dev",
+      "icon": "browser"
     },
     {
       "tab": "advanced db",
