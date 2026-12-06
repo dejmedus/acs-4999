@@ -71,7 +71,7 @@ function Hero() {
   );
 }
 
-export default function HomePage({ query, onQueryChange, onSubmit }) {
+export default function HomePage({ query, onQueryChange, onSubmit, disabled }) {
   return (
     <>
       <Hero />
@@ -83,9 +83,10 @@ export default function HomePage({ query, onQueryChange, onSubmit }) {
             aria-label="Search Wikipedia"
             placeholder="Search Wikipedia"
             value={query}
+            disabled={disabled}
             onChange={onQueryChange}
           />
-          <button className="search-btn" type="submit" aria-label="Search">
+          <button className="search-btn" type="submit" aria-label="Search" disabled={disabled}>
             <SearchIcon />
           </button>
         </div>

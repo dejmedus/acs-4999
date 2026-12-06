@@ -1,10 +1,12 @@
 import { gql } from "@apollo/client";
-import { useLazyQuery, useMutation } from "@apollo/client/react";
+import { useLazyQuery, useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import Article from "./components/Article";
 import Footer from "./components/Footer";
 import Header from "./components/Header";
 import HomePage from "./components/HomePage";
+import Auth from "./components/Auth";
+import { ME } from "./queries";
 
 const SEARCH_ARTICLES = gql`
   query SearchArticles($query: String!) {
@@ -26,6 +28,8 @@ const CREATE_PATH = gql`
 function App() {
   const [query, setQuery] = useState("");
   const [pathId, setPathId] = useState(null);
+  const { data: meData } = useQuery(ME);
+  const user = meData?.me;
 
   const [searchArticles, { error, data }] = useLazyQuery(SEARCH_ARTICLES);
   const [createPath, { error: createError }] = useMutation(CREATE_PATH);
@@ -38,18 +42,22 @@ function App() {
   async function onSubmit(e) {
     e.preventDefault();
     const q = query.trim();
-    if (!q) return;
+    if (!q || !user) return;
 
-    const { data } = await searchArticles({ variables: { query: q } });
-    const first = data?.searchArticles[0];
-
-    if (first) start(first.title);
+    try {
+      const { data } = await searchArticles({ variables: { query: q } });
+      const first = data?.searchArticles[0];
+      if (first) await start(first.title);
+    } catch {
+      // Query and mutation errors are displayed below.
+    }
   }
 
   if (pathId) {
     return (
       <>
         <Header onHome={() => setPathId(null)} />
+        <Auth onSessionChange={() => setPathId(null)} />
         <Article pathId={pathId} />
         <Footer />
       </>
@@ -59,10 +67,12 @@ function App() {
   return (
     <>
       <main>
+        <Auth onSessionChange={() => setPathId(null)} />
         <HomePage
           query={query}
           onQueryChange={(e) => setQuery(e.target.value)}
           onSubmit={onSubmit}
+          disabled={!user}
         />
 
         {/* {loading && <p>Searching...</p>} */}

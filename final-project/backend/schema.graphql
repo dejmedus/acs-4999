@@ -6,11 +6,22 @@ type Article {
   links: [Article!]!
 }
 
+type User {
+  id: ID!
+  email: String!
+}
+
+type Auth {
+  token: String!
+  user: User!
+}
+
 type Path {
   id: ID!
   title: String!
   startedAt: String!
   steps: [PathNode!]!
+  createdBy: User
 }
 
 type PathNode {
@@ -19,6 +30,7 @@ type PathNode {
 }
 
 type Query {
+  me: User
   article(title: String!): Article
   searchArticles(query: String!): [Article!]!
   paths: [Path!]!
@@ -26,6 +38,8 @@ type Query {
 }
 
 type Mutation {
+  register(email: String!, password: String!): Auth!
+  login(email: String!, password: String!): Auth!
   createPath(title: String!): Path!
   addStep(pathId: ID!, articleTitle: String!): Path!
   deletePath(id: ID!): Boolean!

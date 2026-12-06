@@ -1,9 +1,13 @@
 import fs from "fs";
-import { randomUUID } from "node:crypto";
 import { ApolloServer } from "@apollo/server";
 import { startStandaloneServer } from "@apollo/server/standalone";
 import { GraphQLError } from "graphql";
 import "dotenv/config";
+import mongoose from "mongoose";
+import Path from "./models/Path.js";
+import User from "./models/User.js";
+import bcrypt from "bcryptjs";
+import { signToken, getUser, requireUser, requireOwner } from "./auth.js";
 
 const typeDefs = fs.readFileSync(
   new URL("./schema.graphql", import.meta.url),
@@ -81,44 +85,89 @@ async function fetchLinks(title, limit = 12) {
   return [...links].map((title) => ({ id: title, title }));
 }
 
-const paths = new Map();
-
-function addStepTo(path, articleTitle) {
-  path.steps.push({
-    id: `${path.id}-${path.steps.length + 1}`,
-    articleTitle
-  });
-}
-
 const resolvers = {
   Query: {
+    me: (_, __, { user }) => user,
     searchArticles: (_, { query }) => searchWiki(query),
     article: (_, { title }) => fetchArticle(title),
-    paths: () => [...paths.values()],
-    path: (_, { id }) => paths.get(id) ?? null
+    paths: (_, __, { Path }) => Path.find().exec(),
+    path: (_, { id }, { Path }) => Path.findById(id).exec()
   },
 
   Mutation: {
-    createPath: (_, { title }) => {
-      const path = {
-        id: randomUUID(),
+    login: async (_, { email, password }, { User }) => {
+      const user = await User.findOne({
+        email: email.trim().toLowerCase()
+      }).exec();
+
+      if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+        throw new GraphQLError("Invalid email or password", {
+          extensions: { code: "UNAUTHENTICATED" }
+        });
+      }
+
+      return { token: signToken(user), user };
+    },
+
+    register: async (_, { email, password }, { User }) => {
+      const passwordHash = await bcrypt.hash(password, 12);
+      let user;
+      try {
+        user = await User.create({
+          email: email.trim().toLowerCase(),
+          passwordHash
+        });
+      } catch (error) {
+        if (error.code === 11000) {
+          throw new GraphQLError("Email already registered", {
+            extensions: { code: "BAD_USER_INPUT" }
+          });
+        }
+        throw error;
+      }
+
+      return { token: signToken(user), user };
+    },
+
+    createPath: (_, { title }, { Path, user }) => {
+      requireUser(user);
+      return Path.create({
         title,
-        startedAt: new Date().toISOString(),
-        steps: []
-      };
-      addStepTo(path, title);
-      paths.set(path.id, path);
-      return path;
+        steps: [{ articleTitle: title }],
+        createdBy: user.id
+      });
     },
 
-    addStep: (_, { pathId, articleTitle }) => {
-      const path = paths.get(pathId);
+    addStep: async (_, { pathId, articleTitle }, { Path, user }) => {
+      requireUser(user);
+      const path = await Path.findById(pathId).exec();
       if (!path) throw new GraphQLError("Path not found");
-      addStepTo(path, articleTitle);
-      return path;
+      requireOwner(user, path);
+
+      return Path.findByIdAndUpdate(
+        pathId,
+        { $push: { steps: { articleTitle } } },
+        { returnDocument: "after", runValidators: true }
+      ).exec();
     },
 
-    deletePath: (_, { id }) => paths.delete(id)
+    deletePath: async (_, { id }, { Path, user }) => {
+      requireUser(user);
+      const path = await Path.findById(id).exec();
+      if (!path) return false;
+      requireOwner(user, path);
+
+      const deletedPath = await Path.findByIdAndDelete(id).exec();
+      return deletedPath !== null;
+    }
+  },
+
+  Path: {
+    startedAt: (path) => path.startedAt.toISOString(),
+    createdBy: (path, _, { User }) => {
+      if (!path.createdBy) return null;
+      return User.findById(path.createdBy).exec();
+    }
   },
 
   PathNode: {
@@ -130,6 +179,16 @@ const resolvers = {
   }
 };
 
+await mongoose.connect(process.env.MONGO_URI);
+console.log("Connected to MongoDB");
+
 const server = new ApolloServer({ typeDefs, resolvers });
-const { url } = await startStandaloneServer(server, { listen: { port: 4000 } });
+const { url } = await startStandaloneServer(server, {
+  listen: { port: 4000 },
+  context: async ({ req }) => ({
+    Path,
+    User,
+    user: await getUser(req.headers.authorization, User)
+  })
+});
 console.log(`Server ready at: ${url}`);
