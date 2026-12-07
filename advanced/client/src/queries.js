@@ -1,5 +1,27 @@
 import { gql } from "@apollo/client";
 
+export const GET_PETS_CONNECTION = gql`
+  query GetPetsConnection($first: Int!, $after: String) {
+    petsConnection(first: $first, after: $after) {
+      edges {
+        cursor
+        node { id name species }
+      }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+`
+
+export const GET_PETS_PAGE = gql`
+  query GetPetsPage($limit: Int!, $offset: Int!) {
+    petsPage(limit: $limit, offset: $offset) {
+      total
+      hasMore
+      items { id name species }
+    }
+  }
+`
+
 export const GET_PETS = gql`
   query GetPets {
     pets {

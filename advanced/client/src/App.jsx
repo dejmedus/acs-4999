@@ -3,6 +3,8 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { gql } from "@apollo/client";
 import { ADD_PET, GET_PETS, DELETE_PET, ME } from "./queries.js";
 import Auth from "./Auth.jsx";
+import PetPages from "./PetPages.jsx";
+import PetFeed from "./PetFeed.jsx";
 
 export default function App() {
   const { data, loading, error } = useQuery(GET_PETS);
@@ -10,6 +12,7 @@ export default function App() {
   const [species, setSpecies] = useState("cat");
 
   const [addPet, { error: addError }] = useMutation(ADD_PET, {
+    refetchQueries: ["GetPetsPage", "GetPetsConnection"],
     update(cache, { data }) {
       if (!data?.addPet) return;
 
@@ -95,6 +98,11 @@ export default function App() {
       </form>
 
       {addError && <p role="alert">Could not add pet: {addError.message}</p>}
+
+      <h2>Pets by page</h2>
+      <PetPages />
+      <h2>Pets feed</h2>
+      <PetFeed />
 
       <ul>
         {data.pets.map((pet) => (

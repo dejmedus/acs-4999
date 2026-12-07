@@ -2,8 +2,38 @@ import bcrypt from "bcryptjs";
 import { GraphQLError } from "graphql";
 import { signToken, requireUser, requireOwnerOrAdmin } from "./auth.js";
 
+const encodeCursor = (id) => Buffer.from(String(id)).toString('base64')
+const decodeCursor = (cursor) => Buffer.from(cursor, 'base64').toString('utf8')
+
 const resolvers = {
   Query: {
+    petsConnection: async (_, { first, after }, { Pet }) => {
+      const limit = Math.min(Math.max(first, 1), 50)
+      const filter = after ? { _id: { $gt: decodeCursor(after) } } : {}
+
+      // Ask for one extra to find out if there's a next page
+      const docs = await Pet.find(filter).sort({ _id: 1 }).limit(limit + 1)
+      const hasNextPage = docs.length > limit
+      const pets = docs.slice(0, limit)
+
+      const edges = pets.map(pet => ({ node: pet, cursor: encodeCursor(pet.id) }))
+
+      return {
+        edges,
+        pageInfo: {
+          hasNextPage,
+          endCursor: edges.length ? edges[edges.length - 1].cursor : null,
+        },
+      }
+    },
+    petsPage: async (_, { limit, offset }, { Pet }) => {
+      const safeLimit = Math.min(Math.max(limit, 1), 50)  // between 1 and 50
+      const [items, total] = await Promise.all([
+        Pet.find().sort({ name: 1, _id: 1 }).skip(offset).limit(safeLimit),
+        Pet.countDocuments(),
+      ])
+      return { items, total, hasMore: offset + items.length < total }
+    },
     pets: (_, __, { Pet }) => Pet.find().exec(),
     pet: (_, { id }, { Pet }) => Pet.findById(id).exec(),
     shelters: (_, __, { Shelter }) => Shelter.find().exec(),

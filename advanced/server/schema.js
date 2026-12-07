@@ -26,7 +26,30 @@ type AuthPayload {
   user: User!
 }
 
+type PetPage {
+  items: [Pet!]!
+  total: Int!
+  hasMore: Boolean!
+}
+
+type PetEdge {
+  node: Pet!
+  cursor: String!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type PetConnection {
+  edges: [PetEdge!]!
+  pageInfo: PageInfo!
+}
+
 type Query {
+  petsConnection(first: Int = 10, after: String): PetConnection!
+  petsPage(limit: Int = 10, offset: Int = 0): PetPage!
   pets: [Pet!]!
   pet(id: ID!): Pet
   shelters: [Shelter!]!
