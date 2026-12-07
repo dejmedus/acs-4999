@@ -29,11 +29,18 @@ type PathNode {
   article: Article
 }
 
+type PathPage {
+  items: [Path!]!
+  total: Int!
+  hasMore: Boolean!
+}
+
 type Query {
   me: User
   article(title: String!): Article
   searchArticles(query: String!): [Article!]!
   paths: [Path!]!
+  pathsPage(limit: Int = 10, offset: Int = 0, mine: Boolean = false): PathPage!
   path(id: ID!): Path
 }
 

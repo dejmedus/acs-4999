@@ -6,6 +6,7 @@ import Footer from "./components/Footer";
 import Header from "./components/Header";
 import HomePage from "./components/HomePage";
 import Auth from "./components/Auth";
+import PathPages from "./components/PathPages";
 import { ME } from "./queries";
 
 const SEARCH_ARTICLES = gql`
@@ -83,6 +84,7 @@ function App() {
         {data && !data.searchArticles.length && (
           <p className="status">No results found.</p>
         )}
+        <PathPages key={user?.id ?? "guest"} onOpen={setPathId} />
       </main>
 
       <Footer />

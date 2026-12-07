@@ -1,5 +1,25 @@
 import { gql } from "@apollo/client";
 
+export const GET_PATHS_PAGE = gql`
+  query GetPathsPage($limit: Int!, $offset: Int!, $mine: Boolean!) {
+    pathsPage(limit: $limit, offset: $offset, mine: $mine) {
+      total
+      hasMore
+      items {
+        id
+        title
+        createdBy { id }
+      }
+    }
+  }
+`;
+
+export const DELETE_PATH = gql`
+  mutation DeletePath($id: ID!) {
+    deletePath(id: $id)
+  }
+`;
+
 export const ME = gql`
   query Me {
     me { id email }

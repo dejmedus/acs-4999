@@ -1,6 +1,10 @@
 import fs from "fs";
 import { ApolloServer } from "@apollo/server";
-import { startStandaloneServer } from "@apollo/server/standalone";
+import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHttpServer";
+import { expressMiddleware } from "@as-integrations/express5";
+import { createServer } from "http";
+import express from "express";
+import cors from "cors";
 import { GraphQLError } from "graphql";
 import "dotenv/config";
 import mongoose from "mongoose";
@@ -90,7 +94,24 @@ const resolvers = {
     me: (_, __, { user }) => user,
     searchArticles: (_, { query }) => searchWiki(query),
     article: (_, { title }) => fetchArticle(title),
-    paths: (_, __, { Path }) => Path.find().exec(),
+    paths: (_, __, { Path, user }) => {
+      requireUser(user);
+      return Path.find({ createdBy: user.id }).exec();
+    },
+    pathsPage: async (_, { limit, offset, mine }, { Path, user }) => {
+      if (mine) requireUser(user);
+      const filter = mine ? { createdBy: user.id } : {};
+      const safeLimit = Math.min(Math.max(limit ?? 10, 1), 50);
+      const safeOffset = Math.max(offset ?? 0, 0);
+      const [items, total] = await Promise.all([
+        Path.find(filter)
+          .sort({ title: 1, _id: 1 })
+          .skip(safeOffset)
+          .limit(safeLimit),
+        Path.countDocuments(filter)
+      ]);
+      return { items, total, hasMore: safeOffset + items.length < total };
+    },
     path: (_, { id }, { Path }) => Path.findById(id).exec()
   },
 
@@ -182,13 +203,31 @@ const resolvers = {
 await mongoose.connect(process.env.MONGO_URI);
 console.log("Connected to MongoDB");
 
-const server = new ApolloServer({ typeDefs, resolvers });
-const { url } = await startStandaloneServer(server, {
-  listen: { port: 4000 },
-  context: async ({ req }) => ({
-    Path,
-    User,
-    user: await getUser(req.headers.authorization, User)
-  })
+const models = { Path, User };
+const app = express();
+const httpServer = createServer(app);
+
+const server = new ApolloServer({
+  typeDefs,
+  resolvers,
+  plugins: [ApolloServerPluginDrainHttpServer({ httpServer })]
 });
-console.log(`Server ready at: ${url}`);
+
+await server.start();
+
+app.use(
+  "/graphql",
+  cors(),
+  express.json(),
+  expressMiddleware(server, {
+    context: async ({ req }) => ({
+      user: await getUser(req.headers.authorization, User),
+      ...models
+    })
+  })
+);
+
+const PORT = process.env.PORT || 4000;
+httpServer.listen(PORT, () => {
+  console.log(`Server ready at http://localhost:${PORT}/graphql`);
+});
