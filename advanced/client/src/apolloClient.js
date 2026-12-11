@@ -1,24 +1,38 @@
-import { ApolloClient, HttpLink, InMemoryCache } from "@apollo/client";
+import { ApolloClient, ApolloLink, HttpLink, InMemoryCache } from "@apollo/client";
 import { SetContextLink } from "@apollo/client/link/context";
-import { relayStylePagination } from '@apollo/client/utilities'
+import { GraphQLWsLink } from "@apollo/client/link/subscriptions";
+import { relayStylePagination } from "@apollo/client/utilities";
+import { OperationTypeNode } from "graphql";
+import { createClient } from "graphql-ws";
 
-const authLink = new SetContextLink((previousContext) => {
+const authHeader = () => {
   const token = localStorage.getItem("token");
+  return token ? `Bearer ${token}` : "";
+};
 
-  return {
-    headers: {
-      ...previousContext.headers,
-      authorization: token ? `Bearer ${token}` : ""
-    }
-  };
-});
+const authLink = new SetContextLink(({ headers }) => ({
+  headers: { ...headers, authorization: authHeader() },
+}));
 
 const httpLink = new HttpLink({
-  uri: "http://localhost:4000/"
+  uri: "http://localhost:4000/graphql"
 });
 
+const wsLink = new GraphQLWsLink(
+  createClient({
+    url: "ws://localhost:4000/graphql",
+    connectionParams: () => ({ authorization: authHeader() }),
+  }),
+);
+
+const splitLink = ApolloLink.split(
+  ({ operationType }) => operationType === OperationTypeNode.SUBSCRIPTION,
+  wsLink,
+  authLink.concat(httpLink),
+);
+
 const client = new ApolloClient({
-  link: authLink.concat(httpLink),
+  link: splitLink,
   cache: new InMemoryCache({
     typePolicies: {
       Query: {

@@ -66,6 +66,10 @@ type Mutation {
   register(email: String!, password: String!): AuthPayload!
  login(email: String!, password: String!): AuthPayload!
 }
+type Subscription {
+  petAdded: Pet!
+  petDeleted: ID!
+}
 `;
 
 export default typeDefs;

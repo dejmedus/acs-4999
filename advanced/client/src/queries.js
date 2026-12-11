@@ -51,6 +51,25 @@ export const DELETE_PET = gql`
   }
 `;
 
+export const PET_ADDED = gql`
+  subscription OnPetAdded {
+    petAdded {
+      id
+      name
+      species
+      createdBy {
+        id
+      }
+    }
+  }
+`;
+
+export const PET_DELETED = gql`
+  subscription OnPetDeleted {
+    petDeleted
+  }
+`;
+
 export const ME = gql`
   query Me {
     me {

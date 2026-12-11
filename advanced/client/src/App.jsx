@@ -5,9 +5,12 @@ import { ADD_PET, GET_PETS, DELETE_PET, ME } from "./queries.js";
 import Auth from "./Auth.jsx";
 import PetPages from "./PetPages.jsx";
 import PetFeed from "./PetFeed.jsx";
+import LiveActivity from "./LiveActivity.jsx";
+import { usePetSubscriptions } from "./usePetSubscriptions.js";
 
 export default function App() {
   const { data, loading, error } = useQuery(GET_PETS);
+  usePetSubscriptions();
   const [name, setName] = useState("");
   const [species, setSpecies] = useState("cat");
 
@@ -98,6 +101,8 @@ export default function App() {
       </form>
 
       {addError && <p role="alert">Could not add pet: {addError.message}</p>}
+
+      <LiveActivity />
 
       <h2>Pets by page</h2>
       <PetPages />

@@ -1,11 +1,20 @@
 import bcrypt from "bcryptjs";
 import { GraphQLError } from "graphql";
 import { signToken, requireUser, requireOwnerOrAdmin } from "./auth.js";
+import { pubsub, PET_ADDED, PET_DELETED } from "./pubsub.js";
 
 const encodeCursor = (id) => Buffer.from(String(id)).toString('base64')
 const decodeCursor = (cursor) => Buffer.from(cursor, 'base64').toString('utf8')
 
 const resolvers = {
+  Subscription: {
+    petAdded: {
+      subscribe: () => pubsub.asyncIterableIterator(PET_ADDED),
+    },
+    petDeleted: {
+      subscribe: () => pubsub.asyncIterableIterator(PET_DELETED),
+    },
+  },
   Query: {
     petsConnection: async (_, { first, after }, { Pet }) => {
       const limit = Math.min(Math.max(first, 1), 50)
@@ -41,12 +50,14 @@ const resolvers = {
     me: (_, __, { user }) => user
   },
   Mutation: {
-    addPet: (_, args, { Pet, user }) => {
+    addPet: async (_, args, { Pet, user }) => {
       requireUser(user);
-      return Pet.create({
+      const pet = await Pet.create({
         ...args,
         createdBy: user.id
       });
+      await pubsub.publish(PET_ADDED, { petAdded: pet });
+      return pet;
     },
     addShelter: (_, args, { Shelter, user }) => {
       requireAdmin(user);
@@ -74,6 +85,7 @@ const resolvers = {
       requireOwnerOrAdmin(user, pet);
 
       await Pet.findByIdAndDelete(id).exec();
+      await pubsub.publish(PET_DELETED, { petDeleted: id });
       return true;
     },
     register: async (_, { email, password }, { User }) => {
